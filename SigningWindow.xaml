@@ -1,0 +1,40 @@
+<Window x:Class="CarTool.SigningWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="自定义 APK 打包签名" Width="675" SizeToContent="Height" MinWidth="590" MaxHeight="690"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource {x:Type Window}}">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <Grid Margin="20">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="145"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+      </Grid.RowDefinitions>
+      <StackPanel Grid.ColumnSpan="3" Margin="0,0,0,16">
+        <TextBlock Text="打包签名" FontSize="22" FontWeight="SemiBold"/>
+        <TextBlock x:Name="SourceName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,5,0,2"/>
+        <TextBlock Text="九月季兼容配置 · 16 KB 对齐 · APK v1/v2 签名" Style="{StaticResource Muted}"/>
+      </StackPanel>
+      <TextBlock Grid.Row="1" Text="签名仓库（JKS / PKCS12）" VerticalAlignment="Center"/>
+      <TextBox x:Name="KeyFile" Grid.Row="1" Grid.Column="1" Margin="5,4" AutomationProperties.Name="签名仓库"/>
+      <Button Grid.Row="1" Grid.Column="2" Content="浏览" Click="KeyFileClick"/>
+      <TextBlock Grid.Row="2" Text="密钥别名" VerticalAlignment="Center"/>
+      <TextBox x:Name="Alias" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="5,4,0,4" Text="release" AutomationProperties.Name="密钥别名"/>
+      <TextBlock Grid.Row="3" Text="仓库密码" VerticalAlignment="Center"/>
+      <PasswordBox x:Name="StorePassword" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="5,4,0,4" AutomationProperties.Name="仓库密码"/>
+      <TextBlock Grid.Row="4" Text="密钥密码（可选）" VerticalAlignment="Center"/>
+      <PasswordBox x:Name="KeyPassword" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Margin="5,4,0,4" AutomationProperties.Name="密钥密码"/>
+      <TextBlock Grid.Row="5" Text="JDK 目录（可选）" VerticalAlignment="Center"/>
+      <TextBox x:Name="JavaHome" Grid.Row="5" Grid.Column="1" Margin="5,4" AutomationProperties.Name="JDK 目录"/>
+      <Button Grid.Row="5" Grid.Column="2" Content="浏览" Click="JavaHomeClick"/>
+      <TextBlock Grid.Row="6" Text="SDK Build-Tools（可选）" VerticalAlignment="Center"/>
+      <TextBox x:Name="BuildTools" Grid.Row="6" Grid.Column="1" Margin="5,4" AutomationProperties.Name="SDK Build-Tools"/>
+      <Button Grid.Row="6" Grid.Column="2" Content="浏览" Click="BuildToolsClick"/>
+      <TextBlock x:Name="Progress" Grid.Row="7" Grid.ColumnSpan="3" Text="密钥密码留空时使用仓库密码。" Style="{StaticResource Muted}" Margin="0,12,0,10"/>
+      <DockPanel Grid.Row="8" Grid.ColumnSpan="3" LastChildFill="False" Margin="0,4,0,0">
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="关闭" Click="CloseClick"/>
+        <Button x:Name="CreateButton" DockPanel.Dock="Left" Content="创建密钥" Click="CreateClick"/>
+        <Button x:Name="SubmitButton" DockPanel.Dock="Left" Content="生成签名 APK" Style="{StaticResource Primary}" Click="SignClick" Margin="7,0,0,0"/>
+      </DockPanel>
+    </Grid>
+  </ScrollViewer>
+</Window>

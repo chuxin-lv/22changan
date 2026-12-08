@@ -1,0 +1,15 @@
+.sdk/
+artifacts/
+bin/
+obj/
+*.user
+*.apk
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pk8
+*.p7b
+*.key
+.env
+*.tmp

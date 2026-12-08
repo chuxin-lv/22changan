@@ -1,0 +1,19 @@
+{
+  "source_repo": "https://gitee.com/jiuyueji/diplay_changan",
+  "updated_at": "2026-12-08",
+  "packages": [
+    {
+      "id": "diplay_changan_0_2_32",
+      "label": "DiPlay 长安定制版 v0.2.32 正式版（稳定 · code 47 · 含 MFi）",
+      "version": "0.2.32-hud-release",
+      "version_code": 47,
+      "package": "com.shihab.diplay.hudtest",
+      "min_sdk": 25,
+      "filename": "diplay-changan-v0.2.32-release.apk",
+      "size": 5724593,
+      "sha256": "2aca649f2afc7e86819bacb83552a4c174b1d6760046c53e4f3633788dca8a91",
+      "build_stamp": "11d195e-dirty / 20261129-2136",
+      "highlights": "隐藏仪表盘转速、内置 WebRTC AECM 通话回声消除、导航播报音量补偿、停用单客户端 EVS 补盲"
+    }
+  ]
+}

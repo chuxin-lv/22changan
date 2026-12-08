@@ -1,0 +1,6 @@
+* text=auto
+*.cs text eol=lf
+*.xaml text eol=lf
+*.csproj text eol=lf
+Assets/Installer/install_new_car.sh -text
+THIRD_PARTY_NOTICES.txt whitespace=-blank-at-eof
