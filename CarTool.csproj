@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>车机连接安装工具</AssemblyName>
     <RootNamespace>CarTool</RootNamespace>
-    <Version>3.2.1</Version>
+    <Version>3.2.4</Version>
     <ApplicationIcon>Assets/Brand/univ.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -14,6 +14,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets/Installer/install_new_car.sh" LogicalName="Payload.Installer.install_new_car.sh" />
+    <EmbeddedResource Include="Assets/Installer/install_safe_car.sh" LogicalName="Payload.Installer.install_safe_car.sh" />
     <Resource Include="Assets/Brand/univ.png" />
     <Resource Include="Assets/Brand/univ.ico" />
     <EmbeddedResource Include="Assets/Adb/*" LogicalName="Payload.Adb.%(Filename)%(Extension)" />

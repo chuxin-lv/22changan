@@ -11,7 +11,8 @@ public partial class SigningWindow : Window
     private readonly PackageItem item;
     private readonly Action<string> log;
     private bool busy;
-    internal string? SignedFile { get; private set; }
+    internal string? ResultFile { get; private set; }
+    private bool CanSign => item.Package is not (PackageLibrary.OfficialPackage or ClusterRelease.Package);
     internal ToolLocations Locations => new(JavaHome.Text.Trim(), BuildTools.Text.Trim());
 
     internal SigningWindow(ApkService apk, PackageItem item, ToolLocations locations, AppState state, Action<string> log)
@@ -25,6 +26,7 @@ public partial class SigningWindow : Window
         SourceName.ToolTip = item.Path;
         JavaHome.Text = locations.JavaHome ?? state.Setting("java_home") ?? "";
         BuildTools.Text = locations.BuildTools ?? state.Setting("build_tools") ?? "";
+        SubmitButton.IsEnabled = CreateButton.IsEnabled = CanSign;
         Closing += (_, args) => { if (busy) args.Cancel = true; };
     }
 
@@ -47,19 +49,22 @@ public partial class SigningWindow : Window
     {
         if (busy) return false;
         busy = true;
-        CloseButton.IsEnabled = SubmitButton.IsEnabled = CreateButton.IsEnabled = false;
+        CloseButton.IsEnabled = SubmitButton.IsEnabled = CreateButton.IsEnabled = VerifyButton.IsEnabled = false;
+        Fields.IsEnabled = false;
         Progress.Text = message;
         try { await action(); return true; }
         catch (Exception error) { Progress.Text = error.Message; log(error.Message); return false; }
         finally
         {
             busy = false;
-            CloseButton.IsEnabled = SubmitButton.IsEnabled = CreateButton.IsEnabled = true;
+            CloseButton.IsEnabled = VerifyButton.IsEnabled = Fields.IsEnabled = true;
+            SubmitButton.IsEnabled = CreateButton.IsEnabled = CanSign;
         }
     }
 
     private async void CreateClick(object sender, RoutedEventArgs e)
     {
+        if (busy || !CanSign) return;
         if (Alias.Text.Trim().Length == 0 || StorePassword.Password.Length < 6)
         {
             Progress.Text = "请先填写别名和至少 6 位的仓库密码。";
@@ -79,6 +84,7 @@ public partial class SigningWindow : Window
 
     private async void SignClick(object sender, RoutedEventArgs e)
     {
+        if (busy || !CanSign) return;
         var key = new SigningKey(KeyFile.Text.Trim(), Alias.Text.Trim(), StorePassword.Password, KeyPassword.Password);
         if (!File.Exists(key.File) || key.Alias.Length == 0 || key.StorePassword.Length == 0)
         {
@@ -91,7 +97,19 @@ public partial class SigningWindow : Window
         var tools = Locations;
         if (await Run("正在对齐、签名并验证 APK…", () => apk.Sign(item, picker.FileName, key, tools, log)))
         {
-            SignedFile = picker.FileName;
+            ResultFile = picker.FileName;
+            StorePassword.Clear();
+            KeyPassword.Clear();
+            DialogResult = true;
+        }
+    }
+
+    private async void VerifyClick(object sender, RoutedEventArgs e)
+    {
+        var tools = Locations;
+        if (await Run("正在验证现有 APK 签名…", () => apk.Verify(item, tools)))
+        {
+            ResultFile = item.Path;
             StorePassword.Clear();
             KeyPassword.Clear();
             DialogResult = true;

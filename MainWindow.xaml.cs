@@ -110,13 +110,15 @@ public partial class MainWindow : Window
             RefreshLibraryButton.IsEnabled = !busy;
         WifiCheckButton.IsEnabled = !busy && target != null;
         bool special = item?.Package == ClusterRelease.Package;
-        InstallButton.IsEnabled = !busy && (special || target != null && item != null && !item.NeedsSignature);
-        SignButton.IsEnabled = !busy && item is { IsLocal: true } && item.Package != PackageLibrary.OfficialPackage && !special;
+        InstallButton.IsEnabled = !busy && (special || target != null && item != null && !item.NeedsSignature && !item.SignatureUnknown);
+        SignButton.IsEnabled = !busy && item is { IsLocal: true } && !special;
+        SignButton.Content = item?.Package == PackageLibrary.OfficialPackage ? "验证签名" : "验证 / 签名";
         InstallButton.Content = special ? "完整安装" : item is { IsOnline: true } ? "下载并安装" : "一键安装";
         PackageTitle.Text = item?.Name ?? "请选择安装包";
         PackageTitle.ToolTip = item?.Path ?? item?.Name;
         PackageDetail.Text = item?.Summary ?? "";
-        InstallHint.Text = special ? "仅指定车型实测。完整部署涉及车机系统分区。" : item is { NeedsSignature: true } ? "APK 待签名" :
+        InstallHint.Text = special ? "仅指定车型实测。完整部署涉及车机系统分区。" : item is { SignatureUnknown: true }
+            ? "签名尚未验证，请先选择验证工具。" : item is { NeedsSignature: true } ? "APK 待签名" :
             target == null ? "连接一台已授权车机后即可安装。" : "";
     }
 
@@ -218,7 +220,8 @@ public partial class MainWindow : Window
         local.RemoveAll(existing => string.Equals(existing.Path, item.Path, StringComparison.OrdinalIgnoreCase));
         local.Add(item);
         RenderLibrary(item);
-        StatusText.Text = item.NeedsSignature ? "APK 已添加，请先完成签名。" : "APK 已添加到软件库。";
+        StatusText.Text = item.SignatureUnknown ? "APK 已添加，请先验证签名。" :
+            item.NeedsSignature ? "APK 已添加，请先完成签名。" : "APK 已添加到软件库。";
         Log($"已添加 {item.Name} · {item.Package}");
     }
 
@@ -243,7 +246,7 @@ public partial class MainWindow : Window
             });
             return;
         }
-        if (target is not { } device || Packages.SelectedItem is not PackageItem selected || busy || selected.NeedsSignature) return;
+        if (target is not { } device || Packages.SelectedItem is not PackageItem selected || busy || selected.NeedsSignature || selected.SignatureUnknown) return;
         if (MessageBox.Show(this, $"将 {selected.Name} 安装到 {device.Serial}？",
             "安装 APK", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
@@ -258,7 +261,7 @@ public partial class MainWindow : Window
             using var file = new FileStream(item.Path!, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (AppState.HashFile(item.Path!) != item.Sha256) throw new IOException("安装包已变化，请重新导入或下载。");
             var info = await apk.Inspect(item.Path!, tools);
-            if (info.Verified == false || info.Package != item.Package ||
+            if (info.Verified == false || item.IsLocal && info.Verified != true || info.Package != item.Package ||
                 (info.HasPrivateAssets && info.Package != PackageLibrary.OfficialPackage))
                 throw new InvalidOperationException("APK 校验失败，请检查包名、签名及来源。");
             string? warning = await adb.Install(device, item, info, Log);
@@ -272,9 +275,9 @@ public partial class MainWindow : Window
     {
         if (busy || Packages.SelectedItem is not PackageItem { IsLocal: true } item) return;
         var signing = new SigningWindow(apk, item, tools, state, Log) { Owner = this };
-        if (signing.ShowDialog() != true || signing.SignedFile == null) return;
+        if (signing.ShowDialog() != true || signing.ResultFile == null) return;
         tools = signing.Locations;
-        await Run("正在加载签名后的 APK…", async () => AddLocal(await library.Import(signing.SignedFile, tools)));
+        await Run("正在加载已验证的 APK…", async () => AddLocal(await library.Import(signing.ResultFile, tools)));
     }
 
     private void ClearLogClick(object sender, RoutedEventArgs e) => LogText.Clear();

@@ -32,7 +32,7 @@ internal sealed class ClusterWindow : Window
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 10, 0, 8) };
         Grid.SetRow(statusScroll, 2); grid.Children.Add(statusScroll);
         var actions = new WrapPanel();
-        var download = new Button { Content = "下载完整附件", Style = (Style)FindResource("Primary") };
+        var download = new Button { Content = "下载官方附件", Style = (Style)FindResource("Primary") };
         var source = new Button { Content = "打开发布页", Margin = new Thickness(8, 0, 0, 0) };
         var close = new Button { Content = "关闭", Margin = new Thickness(8, 0, 0, 0) };
         actions.Children.Add(download); actions.Children.Add(source); actions.Children.Add(close);
@@ -79,7 +79,7 @@ internal sealed class ClusterWindow : Window
             try
             {
                 string folder = await service.Download(details, log);
-                status.Text = "附件已下载并核对。请先阅读目录内的安装指南。";
+                status.Text = "官方附件已下载。直接运行官方脚本不包含本工具的失败恢复保护，建议使用「确认完整安装」。";
                 log(status.Text);
                 Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
             }

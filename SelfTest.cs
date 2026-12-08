@@ -28,6 +28,7 @@ internal static class SelfTest
         try
         {
             checks["cluster_install_workflow_simulated"] = await ClusterInstallerTests.Run(work);
+            checks["package_cache_validation"] = PackageCacheTests.Run(work);
             var captured = new List<string>();
             try
             {
@@ -46,6 +47,34 @@ internal static class SelfTest
             var metadata = await apk.Inspect(bundled.Path!);
             Require(metadata.Package == PackageLibrary.OfficialPackage && metadata.Version == bundled.Version, "内置 APK");
             checks["bundled_release"] = bundled.Version;
+            // Repacking removes the APK Signing Block; also remove JAR signatures and private assets.
+            string unsignedFile = Path.Combine(work, "unsigned.apk");
+            using (var originalApk = ZipFile.OpenRead(bundled.Path!))
+            using (var unsignedZip = ZipFile.Open(unsignedFile, ZipArchiveMode.Create))
+                foreach (var entry in originalApk.Entries.Where(entry => entry.Name.Length > 0 &&
+                    !entry.FullName.StartsWith("META-INF/") && !entry.FullName.StartsWith("assets/")))
+                {
+                    using var input = entry.Open();
+                    using var output = unsignedZip.CreateEntry(entry.FullName).Open();
+                    input.CopyTo(output);
+                }
+            var missingTools = new ToolLocations(Path.Combine(work, "no-jdk"), Path.Combine(work, "no-build-tools"));
+            var unknownItem = await library.Import(unsignedFile, missingTools);
+            Require(unknownItem.SignatureUnknown && !unknownItem.NeedsSignature, "签名未知状态");
+            try
+            {
+                await apk.Verify(unknownItem, missingTools);
+                throw new Exception("缺少验证工具时意外通过");
+            }
+            catch (InvalidOperationException error) when (error.Message.Contains("尚未验证")) { }
+            try
+            {
+                await adb.Install(new Device("NEVER", "device", ""), unknownItem,
+                    await apk.Inspect(unsignedFile, missingTools), _ => { });
+                throw new Exception("未验证的本地 APK 进入 ADB 安装");
+            }
+            catch (InvalidOperationException error) when (error.Message.Contains("尚未通过验证")) { }
+            checks["unknown_signature_blocked_before_adb"] = true;
             var sha = bundled.Sha256;
             Require(PackageLibrary.PublisherChecksum($"| dica-release.apk | {sha[..16]}… |\nSHA-256 (dica-release.apk) = {sha}") == sha,
                 "摘要格式");
@@ -142,6 +171,23 @@ internal static class SelfTest
                 var car = new Device("TEST-CAR", "device", "车机样本");
                 window.TestConnection([car]);
                 Require(window.InstallButton.IsEnabled && window.ConnectionLabel.Text == "已连接车机", "自动使用单台车机");
+                var originalRows = window.Packages.ItemsSource;
+                window.Packages.ItemsSource = new[] { unknownItem };
+                window.Packages.SelectedIndex = 0;
+                Require(!window.InstallButton.IsEnabled && window.SignButton.IsEnabled &&
+                    window.InstallHint.Text.Contains("尚未验证"), "未验证的本地 APK 安装按钮");
+                var verificationDialog = new SigningWindow(apk, unknownItem, missingTools, state, _ => { }) { Owner = window };
+                try
+                {
+                    verificationDialog.Show();
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    Require(verificationDialog.VerifyButton.IsEnabled && !verificationDialog.SubmitButton.IsEnabled,
+                        "正式版允许验证但不允许重签名");
+                }
+                finally { verificationDialog.Close(); }
+                window.Packages.ItemsSource = originalRows;
+                window.Packages.SelectedIndex = 0;
+                checks["unknown_signature_ui"] = true;
                 window.TestConnection([car, new("SECOND", "unauthorized", "")]);
                 Require(!window.InstallButton.IsEnabled && window.ConnectionLabel.Text.Contains("多台"), "禁止多设备安装");
                 window.TestConnection([]);
@@ -190,7 +236,7 @@ internal static class SelfTest
                 catch (IOException) when (attempt < 11) { await Task.Delay(200); }
             }
         }
-        AppState.WriteJson(report, new { passed = true, version = "3.2.1", cleanupComplete, checks });
+        AppState.WriteJson(report, new { passed = true, version = "3.2.4", cleanupComplete, checks });
     }
 
     private static async Task TestConflict(AdbService own, string work, int ownPid)
@@ -259,6 +305,17 @@ internal static class SelfTest
         var key = new SigningKey(Path.Combine(work, "test-key.p12"), "release", Guid.NewGuid().ToString("N"), "");
         await apk.CreateKey(key, tools);
         var first = await apk.Sign(item, signed, key, tools, _ => { });
+        var signedItem = await library.Import(signed, tools);
+        Require(!signedItem.SignatureUnknown && !signedItem.NeedsSignature, "已验证签名状态");
+        string originalSignedHash = AppState.HashFile(signed);
+        await apk.Verify(signedItem, tools);
+        Require(AppState.HashFile(signed) == originalSignedHash, "验证现有签名修改了 APK");
+        try
+        {
+            await apk.Verify(item, tools);
+            throw new Exception("未签名 APK 意外验证通过");
+        }
+        catch (InvalidOperationException error) when (error.Message.Contains("未签名或签名无效")) { }
         var nextKey = key with { File = Path.Combine(work, "test-next.p12") };
         await apk.CreateKey(nextKey, tools);
         var output = await apk.Sign(await library.Import(signed, tools), second, nextKey, tools, _ => { });

@@ -3,4 +3,6 @@
 *.xaml text eol=lf
 *.csproj text eol=lf
 Assets/Installer/install_new_car.sh -text
+Assets/Installer/install_safe_car.sh text eol=lf
+Tests/*.sh text eol=lf
 THIRD_PARTY_NOTICES.txt whitespace=-blank-at-eof

@@ -7,12 +7,14 @@ using System.Text.RegularExpressions;
 namespace CarTool.Services;
 
 internal sealed record PackageItem(string Name, string Source, string Version, long Size, string? Path,
-    string Package, string Sha256, bool IsLocal = false, bool NeedsSignature = false, bool IsOnline = false)
+    string Package, string Sha256, bool IsLocal = false, bool NeedsSignature = false, bool IsOnline = false,
+    bool SignatureUnknown = false)
 {
     public string SizeLabel => Size > 0 ? $"{Size / 1048576d:0.0} MB" : "—";
     public string VersionLabel => IsLocal ? Version : Version.Split('-', 2)[0];
     public string Summary => Package == ClusterRelease.Package ? "专用车型 · 系统级部署" :
-        Path == null ? "从发布页获取并校验" : $"{Version}  ·  {SizeLabel}";
+        Path == null ? "从发布页获取并校验" : $"{Version}  ·  {SizeLabel}" +
+            (SignatureUnknown ? " · 签名未验证" : NeedsSignature ? " · 签名无效" : "");
 }
 
 internal sealed class PackageLibrary(AppState state, ApkService apk)
@@ -49,9 +51,9 @@ internal sealed class PackageLibrary(AppState state, ApkService apk)
         {
             using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(state.Downloads, "latest.json")));
             var entry = json.RootElement;
-            string tag = entry.GetProperty("tag").GetString()!;
-            string version = entry.GetProperty("version").GetString()!;
-            string hash = entry.GetProperty("sha256").GetString()!;
+            string tag = entry.GetProperty("tag").GetString() ?? "";
+            string version = entry.GetProperty("version").GetString() ?? "";
+            string hash = entry.GetProperty("sha256").GetString() ?? "";
             long size = entry.GetProperty("size").GetInt64();
             if (!ValidTag(tag) || !Regex.IsMatch(hash, "^[a-f0-9]{64}$") || size is <= 0 or > MaxSize ||
                 VersionCore(version) != tag.TrimStart('v') ||
@@ -204,6 +206,7 @@ internal sealed class PackageLibrary(AppState state, ApkService apk)
         if (info.HasPrivateAssets && info.Package != OfficialPackage)
             throw new InvalidOperationException("该 APK 包含私密凭据文件，请选择不含凭据的完整应用。");
         return new(Path.GetFileName(full), "自定义 APK", info.Version, input.Length, full, info.Package,
-            AppState.HashFile(full), IsLocal: true, NeedsSignature: info.Verified == false);
+            AppState.HashFile(full), IsLocal: true, NeedsSignature: info.Verified == false,
+            SignatureUnknown: info.Verified == null);
     }
 }

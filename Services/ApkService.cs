@@ -119,6 +119,19 @@ internal sealed class ApkService(AppState state)
     private static bool HasScheme(string output, string scheme) =>
         Regex.IsMatch(output, $@"(?m)Verified using {scheme} scheme[^\r\n]*:\s*true");
 
+    public async Task Verify(PackageItem item, ToolLocations locations)
+    {
+        if (item.Path == null || !item.IsLocal) throw new InvalidOperationException("请先导入本地 APK。");
+        using var source = new FileStream(item.Path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (AppState.HashFile(item.Path) != item.Sha256)
+            throw new InvalidOperationException("源 APK 已变化，请重新导入。");
+        var info = await Inspect(item.Path, locations);
+        if (info.Verified == null)
+            throw new InvalidOperationException("尚未验证签名。请选择 JDK 和含 apksigner 的 Build-Tools 目录。");
+        if (info.Verified == false)
+            throw new InvalidOperationException("APK 未签名或签名无效。自有 APK 可生成新签名，正式版请重新下载。");
+    }
+
     public async Task CreateKey(SigningKey key, ToolLocations locations)
     {
         if (string.IsNullOrWhiteSpace(key.Alias) || key.StorePassword.Length < 6)

@@ -239,6 +239,8 @@ internal sealed class AdbService(AppState state)
     {
         if (item.Package == ClusterRelease.Package || info.Package == ClusterRelease.Package)
             throw new InvalidOperationException("ClusterMirror 需要依照专用部署说明进行完整安装。");
+        if (item.IsLocal && info.Verified != true)
+            throw new InvalidOperationException("本地 APK 签名尚未通过验证，请先验证或签名。");
         await RequireTarget(target.Serial);
         var sdk = await Shell(target, "getprop", "ro.build.version.sdk");
         if (sdk.ExitCode == 0 && int.TryParse(sdk.Output.Trim(), out int api) && info.MinSdk is int min && api < min)

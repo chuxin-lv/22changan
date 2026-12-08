@@ -93,7 +93,8 @@ internal sealed class ClusterRelease(AppState state, ApkService apk)
                 throw new IOException("ClusterMirror APK 包名、版本或签名校验失败。");
             File.WriteAllText(Path.Combine(staging, "版本核对说明.txt"),
                 Rules + "\n\n发布页 " + Page + "\n发布者 APK MD5 " + release.Md5 +
-                "\n其余附件 SHA-256 为本地记录，可用于后续检查文件变化。");
+                "\n其余附件 SHA-256 为本地记录，可用于后续检查文件变化。\n" +
+                "这些是发布者原始附件。直接运行其中的安装脚本不包含本工具的失败恢复保护；建议使用工具内的确认完整安装。");
             AppState.WriteJson(Path.Combine(staging, "附件SHA256.json"), hashes);
             string target = Path.Combine(root, release.Tag + "-" + DateTime.Now.ToString("yyyyMMddHHmmss") + "-" + Guid.NewGuid().ToString("N")[..6]);
             Directory.Move(staging, target);
