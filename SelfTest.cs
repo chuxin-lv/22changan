@@ -43,6 +43,39 @@ internal static class SelfTest
                     captured.All(line => !line.Contains("fixture-private-password")), "实时日志脱敏");
                 checks["process_timeout_preserves_redacted_log"] = true;
             }
+            using (var cancellation = new CancellationTokenSource())
+            {
+                var started = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var command = Commands.Run(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell/v1.0/powershell.exe"),
+                    ["-NoProfile", "-NonInteractive", "-Command", "[Console]::WriteLine($PID); Start-Sleep -Seconds 30"],
+                    cancellationToken: cancellation.Token, onOutput: line =>
+                    {
+                        if (int.TryParse(line, out int pid)) started.TrySetResult(pid);
+                    });
+                try
+                {
+                    using var process = System.Diagnostics.Process.GetProcessById(await started.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+                    cancellation.Cancel();
+                    try
+                    {
+                        await command.WaitAsync(TimeSpan.FromSeconds(5));
+                        throw new InvalidOperationException("取消后进程仍正常完成。");
+                    }
+                    catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                    checks["cancel_stops_running_command"] = true;
+                }
+                finally { cancellation.Cancel(); }
+                try
+                {
+                    await Commands.Run("must-not-start.exe", [], cancellationToken: cancellation.Token);
+                    throw new InvalidOperationException("已取消的命令仍被执行。");
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                {
+                    checks["cancel_prevents_next_command"] = true;
+                }
+            }
             var bundled = library.Bundled();
             var metadata = await apk.Inspect(bundled.Path!);
             Require(metadata.Package == PackageLibrary.OfficialPackage && metadata.Version == bundled.Version, "内置 APK");
@@ -88,8 +121,16 @@ internal static class SelfTest
             await adb.Restart();
             var original = await adb.CheckedOwner();
             Require(original != null, "本工具 ADB 未启动");
-            var diagnose = await adb.Diagnose();
+            var updates = new List<CheckLine>();
+            var diagnose = await adb.Diagnose(updates.Add);
             Require(diagnose.Checks.Any(check => check.Name == "ADB 服务" && check.Status == "通过"), "连接检测");
+            Require(updates.Take(5).All(check => check.Status == "待检测") &&
+                diagnose.Checks.All(check => updates.Last(update => update.Name == check.Name) == check &&
+                    updates.Any(update => update.Name == check.Name && update.Status == "检测中")) &&
+                updates.FindIndex(check => check.Name == "内置 ADB" && check.Status == "通过") <
+                    updates.FindIndex(check => check.Name == "ADB 服务" && check.Status == "检测中") &&
+                diagnose.Checks.All(check => check.Status is not ("待检测" or "检测中")), "连接检测逐项上报及最终结果一致");
+            checks["diagnostics_progress_updates"] = true;
             Require(Path.GetDirectoryName(adb.Executable)!.StartsWith(state.Root, StringComparison.OrdinalIgnoreCase), "ADB 稳定目录");
             checks["connection_diagnostics"] = diagnose.Checks.Select(item => new { item.Name, item.Status }).ToList();
             await TestConflict(adb, work, original!.Value);
@@ -98,9 +139,19 @@ internal static class SelfTest
             {
                 listener.Start();
                 int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-                await RequireConflict(new AdbService(new AppState(state.Root, port)));
+                var conflict = new AdbService(new AppState(state.Root, port));
+                await RequireConflict(conflict);
+                var conflictUpdates = new List<CheckLine>();
+                var conflictResult = await conflict.Diagnose(conflictUpdates.Add);
+                Require(conflictResult.Checks.Any(check => check.Name == "ADB 服务" && check.Status == "失败") &&
+                    conflictResult.Checks.All(check => check.Status is not ("待检测" or "检测中")) &&
+                    conflictUpdates.FindIndex(check => check.Name == "ADB 服务" && check.Status == "失败") <
+                        conflictUpdates.FindIndex(check => check.Name == "Windows USB 识别" && check.Status == "检测中"),
+                    "ADB 服务失败后继续逐项检测");
+                checks["diagnostics_progress_after_failure"] = true;
             }
             checks["non_adb_port_protected"] = true;
+            checks["diagnostics_live_ui"] = await DiagnosticsTests.Run(adb, Path.GetDirectoryName(report)!);
 
             if (options.Length is 3 or 4)
             {
@@ -171,6 +222,23 @@ internal static class SelfTest
                 var car = new Device("TEST-CAR", "device", "车机样本");
                 window.TestConnection([car]);
                 Require(window.InstallButton.IsEnabled && window.ConnectionLabel.Text == "已连接车机", "自动使用单台车机");
+                window.TestWifiPage(true);
+                for (int attempt = 0; attempt < 2; attempt++)
+                {
+                    Require(window.WifiCheckButton.IsEnabled && !window.WifiStopButton.IsEnabled, "Wi-Fi 可开始验证");
+                    var verification = window.TestWifiCheck();
+                    Require(!window.WifiCheckButton.IsEnabled && window.WifiStopButton.IsEnabled &&
+                        !window.RefreshDeviceButton.IsEnabled && window.WifiResult.Text.Contains("正在验证"), "Wi-Fi 验证中按钮状态");
+                    await window.TestWifiCheck();
+                    window.WifiStopButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                    Require(!window.WifiStopButton.IsEnabled, "Wi-Fi 停止后不可重复取消");
+                    await verification.WaitAsync(TimeSpan.FromSeconds(5));
+                    Require(window.WifiResult.Text == "已停止 Wi-Fi 验证。" && window.StatusText.Text == window.WifiResult.Text &&
+                        window.WifiCheckButton.IsEnabled && !window.WifiStopButton.IsEnabled && window.RefreshDeviceButton.IsEnabled &&
+                        window.ConnectionLabel.Text == "已连接车机", "Wi-Fi 停止后恢复控件且保留连接状态");
+                }
+                checks["wifi_cancel_and_restart"] = true;
+                window.TestWifiPage(false);
                 var originalRows = window.Packages.ItemsSource;
                 window.Packages.ItemsSource = new[] { unknownItem };
                 window.Packages.SelectedIndex = 0;
@@ -200,7 +268,9 @@ internal static class SelfTest
                         && window.InstallButton.IsVisible && window.SignButton.IsVisible && window.LogText.ActualHeight > 100, "软件库布局");
                     window.TestWifiPage(true);
                     window.UpdateLayout();
-                    Require(window.WifiCheckButton.IsVisible && window.WifiCheckButton.ActualHeight > 0, "Wi-Fi 页布局");
+                    Require(window.WifiCheckButton.IsVisible && window.WifiCheckButton.ActualHeight > 0 &&
+                        window.WifiStopButton.IsVisible && window.WifiStopButton.ActualHeight > 0 &&
+                        !window.WifiCheckButton.IsEnabled && !window.WifiStopButton.IsEnabled, "Wi-Fi 页布局及未连接状态");
                     window.TestWifiPage(false);
                 }
                 window.Width = 1160;

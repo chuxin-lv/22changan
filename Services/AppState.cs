@@ -117,6 +117,7 @@ internal static class Commands
         IReadOnlyDictionary<string, string>? environment = null, IReadOnlyList<string>? secrets = null, string? input = null,
         CancellationToken cancellationToken = default, Action<string>? onOutput = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var info = new ProcessStartInfo(file)
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,

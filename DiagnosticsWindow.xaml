@@ -8,6 +8,8 @@
     <StackPanel Margin="0,0,0,13">
       <TextBlock Text="连接检测" FontSize="22" FontWeight="SemiBold"/>
       <TextBlock x:Name="Summary" Style="{StaticResource Muted}" Margin="0,5,0,0"/>
+      <ProgressBar x:Name="DetectionProgress" Height="3" Margin="0,10,0,0" IsIndeterminate="True" Visibility="Collapsed"
+                   Foreground="{StaticResource AccentBrush}" Background="{StaticResource LineBrush}" BorderThickness="0"/>
     </StackPanel>
     <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0">
       <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -24,6 +26,8 @@
                         <Style.Triggers>
                           <DataTrigger Binding="{Binding Status}" Value="失败"><Setter Property="Foreground" Value="{StaticResource BadBrush}"/></DataTrigger>
                           <DataTrigger Binding="{Binding Status}" Value="注意"><Setter Property="Foreground" Value="{StaticResource WarningBrush}"/></DataTrigger>
+                          <DataTrigger Binding="{Binding Status}" Value="待检测"><Setter Property="Foreground" Value="{StaticResource MutedBrush}"/></DataTrigger>
+                          <DataTrigger Binding="{Binding Status}" Value="跳过"><Setter Property="Foreground" Value="{StaticResource MutedBrush}"/></DataTrigger>
                         </Style.Triggers>
                       </Style>
                     </TextBlock.Style>

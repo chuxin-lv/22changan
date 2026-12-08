@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private PackageItem? bundled;
     private Device? target;
     private bool busy;
+    private CancellationTokenSource? wifiCancellation;
     private bool logWarning;
     private ToolLocations tools = new();
     private readonly bool testing;
@@ -109,6 +110,7 @@ public partial class MainWindow : Window
         RefreshDeviceButton.IsEnabled = DiagnosticsButton.IsEnabled = ImportButton.IsEnabled =
             RefreshLibraryButton.IsEnabled = !busy;
         WifiCheckButton.IsEnabled = !busy && target != null;
+        WifiStopButton.IsEnabled = busy && wifiCancellation is { IsCancellationRequested: false };
         bool special = item?.Package == ClusterRelease.Package;
         InstallButton.IsEnabled = !busy && (special || target != null && item != null && !item.NeedsSignature && !item.SignatureUnknown);
         SignButton.IsEnabled = !busy && item is { IsLocal: true } && !special;
@@ -174,16 +176,52 @@ public partial class MainWindow : Window
     private void LibraryClick(object sender, RoutedEventArgs e) => ShowLibrary(true);
     private void WifiClick(object sender, RoutedEventArgs e) => ShowLibrary(false);
 
-    private async void WifiCheckClick(object sender, RoutedEventArgs e)
+    private async void WifiCheckClick(object sender, RoutedEventArgs e) => await CheckWifi();
+
+    private void WifiStopClick(object sender, RoutedEventArgs e)
     {
-        if (target is not { } device) return;
-        await Run("正在验证车机 Wi-Fi…", async () =>
+        if (wifiCancellation is not { IsCancellationRequested: false } cancellation) return;
+        cancellation.Cancel();
+        StatusText.Text = WifiResult.Text = "正在停止 Wi-Fi 验证…";
+        Controls();
+    }
+
+    private async Task CheckWifi()
+    {
+        if (busy || target is not { } device) return;
+        using var cancellation = new CancellationTokenSource();
+        wifiCancellation = cancellation;
+        try
         {
-            var addresses = await adb.Wifi(device);
-            WifiResult.Text = addresses.Count == 0 ? "未读取到 Wi-Fi IPv4 地址。" : "Wi-Fi 已连接 · " + string.Join("、", addresses);
-            StatusText.Text = WifiResult.Text;
-            Log(WifiResult.Text);
-        }, connectionOperation: true);
+            await Run("正在验证车机 Wi-Fi…", async () =>
+            {
+                WifiResult.Text = "正在验证车机 Wi-Fi…";
+                try
+                {
+                    var addresses = await adb.Wifi(device, cancellation.Token);
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    WifiResult.Text = addresses.Count == 0 ? "未读取到 Wi-Fi IPv4 地址。" : "Wi-Fi 已连接 · " + string.Join("、", addresses);
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                {
+                    WifiResult.Text = "已停止 Wi-Fi 验证。";
+                }
+                catch (Exception error)
+                {
+                    string message = error is OperationCanceledException or TimeoutException
+                        ? "操作超时，请检查连接后重试。" : error.Message;
+                    RenderConnection([], message);
+                    WifiResult.Text = message;
+                }
+                StatusText.Text = WifiResult.Text;
+                Log(WifiResult.Text);
+            });
+        }
+        finally
+        {
+            wifiCancellation = null;
+            Controls();
+        }
     }
 
     private void RenderLibrary(PackageItem? preferred = null)
@@ -308,4 +346,5 @@ public partial class MainWindow : Window
 
     internal void TestConnection(IReadOnlyList<Device> devices) => RenderConnection(devices);
     internal void TestWifiPage(bool shown) => ShowLibrary(!shown);
+    internal Task TestWifiCheck() => CheckWifi();
 }

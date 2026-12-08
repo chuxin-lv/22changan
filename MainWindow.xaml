@@ -125,8 +125,10 @@
                 </Border>
                 <TextBlock Text="车机 Wi-Fi 检测" FontSize="21" FontWeight="SemiBold" Margin="0,13,0,5"/>
                 <TextBlock Text="在车机上连接 Wi-Fi。工具显示已连接车机后，可读取车机的 Wi-Fi 地址。" Style="{StaticResource Muted}"/>
-                <Button x:Name="WifiCheckButton" Content="开始验证" Style="{StaticResource Primary}" Click="WifiCheckClick"
-                        HorizontalAlignment="Left" Margin="0,15,0,12"/>
+                <StackPanel Orientation="Horizontal" Margin="0,15,0,12">
+                  <Button x:Name="WifiCheckButton" Content="开始验证" Style="{StaticResource Primary}" Click="WifiCheckClick"/>
+                  <Button x:Name="WifiStopButton" Content="停止验证" Click="WifiStopClick" Margin="8,0,0,0" IsEnabled="False"/>
+                </StackPanel>
                 <TextBlock x:Name="WifiResult" Text="尚未验证车机 Wi-Fi" TextWrapping="Wrap" Foreground="{StaticResource AccentBrush}"/>
               </StackPanel>
             </Border>
