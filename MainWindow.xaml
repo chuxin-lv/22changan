@@ -50,7 +50,9 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <DockPanel Margin="0,0,0,12">
               <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                <Button x:Name="RefreshLibraryButton" Content="刷新软件库" Margin="0,0,7,0" Click="RefreshLibraryClick"/>
+                <Button x:Name="RefreshLibraryButton" Content="一键获取最新版" Style="{StaticResource Primary}"
+                        ToolTip="下载并校验最新 DiPlay 正式版，同时更新 ClusterMirror 发布信息；无需连接车机。"
+                        Margin="0,0,7,0" Click="RefreshLibraryClick"/>
                 <Button x:Name="ImportButton" Content="添加 APK" Click="ImportClick"/>
               </StackPanel>
               <TextBlock Text="应用列表" VerticalAlignment="Center" FontSize="17" FontWeight="SemiBold"/>

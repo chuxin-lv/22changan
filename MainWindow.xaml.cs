@@ -242,7 +242,7 @@ public partial class MainWindow : Window
     }
 
     private async void RefreshLibraryClick(object sender, RoutedEventArgs e) =>
-        await Run("正在读取九月季正式发布…", async () =>
+        await Run("正在获取最新正式版…", async () =>
         {
             var messages = new List<string>();
             try { clusterDetails = await cluster.Query(); messages.Add($"ClusterMirror {clusterDetails.Tag} 信息已更新"); }
@@ -340,7 +340,7 @@ public partial class MainWindow : Window
 
     private void HelpClick(object sender, RoutedEventArgs e) =>
         MessageBox.Show(this, "只连接一台车机并授权 ADB 调试。多人设备或端口冲突时，使用「连接检测」。\n\n" +
-            "在软件库中刷新、下载或选择安装包。可先下载 APK，连上车机后再安装。\n\n" +
+            "点击「一键获取最新版」下载并校验最新 DiPlay，同时更新 ClusterMirror 发布信息。可先下载 APK，连上车机后再安装。\n\n" +
             "自有 APK 可按九月季兼容配置做 16 KB 对齐和 v1/v2 签名。签名时选择 JDK、Android SDK Build-Tools 和自己的密钥仓库。",
             "使用说明", MessageBoxButton.OK, MessageBoxImage.Information);
 

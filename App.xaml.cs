@@ -11,17 +11,26 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        if (e.Args is ["--self-test", var report, .. var options])
+        if (e.Args.FirstOrDefault() == "--self-test")
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            string? report = null;
             try
             {
-                await SelfTest.Run(Path.GetFullPath(report), options);
+                if (e.Args.Length < 2) throw new ArgumentException("--self-test 需要报告路径。");
+                report = Path.GetFullPath(e.Args[1]);
+                await SelfTest.Run(report, e.Args[2..]);
                 Shutdown();
             }
             catch (Exception error)
             {
-                AppState.WriteJson(Path.GetFullPath(report), new { passed = false, error = error.ToString() });
+                try
+                {
+                    if (report != null) AppState.WriteJson(report, new { passed = false, error = error.ToString() });
+                }
+                catch (Exception reportError) when (reportError is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+                { Console.Error.WriteLine("无法写入自测报告：" + reportError.Message); }
+                Console.Error.WriteLine(error);
                 Shutdown(1);
             }
             return;

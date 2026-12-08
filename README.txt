@@ -24,6 +24,9 @@ Assets\Adb 和 Assets\Reader 是已有桌面成品使用的 ADB 与 APK 元数�
 测试
 发布后的 EXE 支持 --self-test <报告路径>；附加 JDK目录 Build-Tools目录 android.jar路径 可运行真实签名回归，再附加 online 可验证在线发布资源。
 安装状态机自测使用模拟设备，不执行真实车机安装；也会检查正常下载缓存及损坏缓存的处理。另用 Git for Windows 的 Bash 运行 bash Tests/installer-safety.sh，对实际内置脚本执行本地路径隔离的故障注入测试。
+明确指定 online 时，两项在线资源校验必须通过，否则自测返回失败。参数错误、报告路径缺失或不可写均返回非零退出码；常规自测未指定签名工具和 online 时，不代表签名及在线验收通过。
+构建 Release 后可运行 powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tests/self-test-cli.ps1 验证命令行异常处理，默认使用项目 .sdk，可通过 -Dotnet 指定 SDK 的 dotnet.exe。
+本轮全项目审查进度和结果见 AUDIT_PROGRESS.md、AUDIT_REPORT.md；本地验证证据位于 artifacts/audit。
 
 源码同步
 项目的 SDK、构建缓存、EXE 成品、APK 和签名密钥由 .gitignore 排除。

@@ -158,16 +158,28 @@ internal static class Commands
                 await process.StandardInput.WriteAsync(input.AsMemory(), deadline.Token).ConfigureAwait(false);
                 process.StandardInput.Close();
             }
-            await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
+            var pending = new List<Task> { process.WaitForExitAsync(deadline.Token), stdout, stderr };
+            while (pending.Count > 0)
+            {
+                var completed = await Task.WhenAny(pending).ConfigureAwait(false);
+                await completed.ConfigureAwait(false);
+                pending.Remove(completed);
+            }
             string output = await stdout.WaitAsync(deadline.Token).ConfigureAwait(false);
             string errorText = await stderr.WaitAsync(deadline.Token).ConfigureAwait(false);
             return new(process.ExitCode, output, errorText);
         }
-        catch (Exception error) when (error is OperationCanceledException or IOException)
+        catch (Exception error)
         {
             try { process.Kill(entireProcessTree: true); }
             catch (Exception killError) when (killError is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            if (error is IOException) throw;
+            deadline.Cancel();
+            // Observe both readers before disposing their streams; preserve the original failure.
+            try { await Task.WhenAll(stdout, stderr).WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); }
+            catch (Exception) { }
+            try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); }
+            catch (Exception cleanupError) when (cleanupError is InvalidOperationException or TimeoutException) { }
+            if (error is not OperationCanceledException) throw;
             cancellationToken.ThrowIfCancellationRequested();
             throw new TimeoutException($"{Path.GetFileName(file)} 执行超时。");
         }

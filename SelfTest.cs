@@ -14,6 +14,8 @@ internal static class SelfTest
 {
     public static async Task Run(string report, string[] options)
     {
+        if (options.Length != 0 && options.Length != 3 && !(options.Length == 4 && options[3] == "online"))
+            throw new ArgumentException("自测参数应为：报告路径 [JDK目录 Build-Tools目录 android.jar路径 [online]]。");
         var work = Path.Combine(Path.GetDirectoryName(report)!, ".acceptance-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(work);
         var android = Path.Combine(work, "android");
@@ -27,8 +29,10 @@ internal static class SelfTest
         bool cleanupComplete = false;
         try
         {
+            checks["process_output_failure_cleanup"] = await ProcessTests.Run();
             checks["cluster_install_workflow_simulated"] = await ClusterInstallerTests.Run(work);
             checks["package_cache_validation"] = PackageCacheTests.Run(work);
+            checks["download_boundaries"] = await DownloadBoundaryTests.Run();
             var captured = new List<string>();
             try
             {
@@ -177,13 +181,9 @@ internal static class SelfTest
                     throw new Exception("ClusterMirror 意外进入通用安装");
                 }
                 catch (InvalidOperationException error) when (error.Message.Contains("专用部署")) { }
-                try
-                {
-                    var item = await library.Download(_ => { });
-                    Require(library.Cached()?.Sha256 == item.Sha256, "下载缓存");
-                    checks["online"] = new { available = true, item.Version, item.Sha256 };
-                }
-                catch (Exception error) { checks["online"] = new { available = false, error = error.Message }; }
+                var onlineItem = await library.Download(_ => { });
+                Require(library.Cached()?.Sha256 == onlineItem.Sha256, "下载缓存");
+                checks["online"] = new { available = true, onlineItem.Version, onlineItem.Sha256 };
             }
             else checks["online"] = "skipped";
 

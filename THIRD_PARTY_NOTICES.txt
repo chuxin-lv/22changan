@@ -25,13 +25,22 @@ SOFTWARE.
 Repository documentation is separately licensed CC BY-NC-SA 4.0.
 https://creativecommons.org/licenses/by-nc-sa/4.0/
 
-Python runtime and dependencies include Python, Tcl/Tk, cryptography,
-OpenSSL, cffi and PyInstaller; their applicable license texts are distributed
-with their packages and the PyInstaller runtime collection.
+This C# / WPF deliverable includes the Microsoft .NET Windows Desktop runtime
+when published as self-contained. It does not bundle the Python, Tcl/Tk or
+PyInstaller runtime used by the earlier implementation.
+.NET license and third-party notices:
+https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
+https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT
 
-Original Anan tool and bundled ADB binaries are local user-supplied files.
-They are not relicensed by this project. This deliverable is for the user's
-local integration; no upload or publication has been performed.
+APK signing uses the user's separately installed JDK and Android SDK
+Build-Tools. They are not embedded in this application.
+
+Bundled ADB, aapt2 and their companion DLLs are local user-supplied files.
+They are not relicensed by this project. Their exact source revisions and
+complete upstream license packages have not been independently verified.
+Local version output and file hashes identify the reviewed copies but do
+not establish their provenance. This notice does not grant redistribution
+rights for those files.
 窗口及 EXE 车标使用长安品牌规范页的 V 字图形，等比例转换为 PNG/ICO。
 来源 https://www.changan.com.cn/ca-vi/src/logo.html
 图形文件 https://www.changan.com.cn/ca-vi/assets/logo-pic1.png
